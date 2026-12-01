@@ -221,6 +221,16 @@ def sharpe(r, rf):
     return ex.mean() * 12 / (ex.std() * np.sqrt(12))
 
 
+def sortino(r, rf):
+    # like the Sharpe ratio, but only bad months count as risk
+    # excess return = portfolio return - T-bill; good months (excess > 0) are set to 0
+    # downside deviation = sqrt(mean(min(excess, 0)^2)) x sqrt(12)
+    # Sortino = mean excess return x 12 / downside deviation
+    ex = r - rf
+    downside = np.sqrt((np.minimum(ex, 0) ** 2).mean()) * np.sqrt(12)
+    return ex.mean() * 12 / downside
+
+
 def alpha_beta(r, bench, rf):
     # OLS regression: (r - rf) = alpha + beta * (bench - rf) + error
     y = (r - rf).values
@@ -263,6 +273,7 @@ def performance_table(rets, rf, bench_name=BENCH):
             'CAGR':                   cagr(r),
             'Ann. volatility':        ann_vol(r),
             'Sharpe ratio':           sharpe(r, rf),
+            'Sortino ratio':          sortino(r, rf),
             'Alpha vs 60/40 (ann.)':  alpha,
             'Alpha t-stat':           t_alpha,
             'Beta vs 60/40':          beta,
