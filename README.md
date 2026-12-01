@@ -9,7 +9,7 @@ Inverse-volatility ETF portfolio for US endowments, compared with an equal-weigh
 The Streamlit app lets you change the main assumptions and immediately see the effect on performance and on the comparison with the 1/N and 60/40 benchmarks:
 
 - **Assumptions (sidebar):** volatility window (21–504 trading days), transaction cost (0–50 bps), rebalancing frequency (monthly, quarterly, annual), sample period, and a portfolio builder (choose the ETFs, optional maximum weight per ETF). "Reset to defaults" restores the prospectus settings.
-- **Overview:** key figures with the difference to 60/40, growth of $1, full performance table (CAGR, volatility, Sharpe ratio, alpha, beta, information ratio, max drawdown) and a short plain-English summary.
+- **Overview:** key figures with the difference to 60/40, growth of $1, full performance table (CAGR, volatility, Sharpe ratio, Sortino ratio, alpha, beta, information ratio, max drawdown) and a short plain-English summary.
 - **Endowment:** yearly payouts for a chosen fund size, spending rate and inflation rate; payout cuts; real value after payouts; whether the strategy met the required return.
 - **Portfolio:** current inverse-volatility weights, each ETF's volatility and share of risk, weights over time, CSV download.
 - **Crises:** drawdowns and returns in the Global Financial Crisis, the COVID crash and the 2022 rate shock.
@@ -66,7 +66,7 @@ jupyter nbconvert --execute --to notebook --inplace Data_Backtest.ipynb
 5. Backtest, checked against a simple dollar-based loop
 6. Monthly return table `bt` (saved as `backtest_monthly_returns.csv`)
 7. Portfolio characteristics: correlations, volatilities, weights, turnover
-8. Performance measures: mean return, CAGR, volatility, Sharpe ratio, alpha and beta vs 60/40, information ratio, max drawdown, growth of $1
+8. Performance measures: mean return, CAGR, volatility, Sharpe ratio, Sortino ratio (target = risk-free rate), alpha and beta vs 60/40, information ratio, max drawdown, growth of $1
 9. Risk, robustness and implementation: drawdowns, crisis periods (GFC, COVID, 2022), correlation heatmap and rolling stock–bond correlation, cost scenarios (0–50 bps), volatility windows (63/126/252 days)
 
 ## Main results (net of costs, December 2005 – October 2026)
@@ -76,6 +76,7 @@ jupyter nbconvert --execute --to notebook --inplace Data_Backtest.ipynb
 | CAGR | 6.31% | 7.93% | 7.99% |
 | Ann. volatility | 7.71% | 11.38% | 9.59% |
 | Sharpe ratio | 0.62 | 0.58 | 0.67 |
+| Sortino ratio | 0.92 | 0.86 | 1.01 |
 | Max drawdown | −19.14% | −35.71% | −32.34% |
 | Final value of $1 | 3.60 | 4.93 | 4.99 |
 

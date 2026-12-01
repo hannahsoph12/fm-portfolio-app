@@ -218,7 +218,7 @@ def get_rf():
     try:
         return core.load_rf(core.START, core.END), None
     except Exception:
-        return None, 'FRED could not be reached, so the risk-free rate is set to 0 (Sharpe ratio and alpha use rf = 0).'
+        return None, 'FRED could not be reached, so the risk-free rate is set to 0 (Sharpe ratio, Sortino ratio and alpha use rf = 0).'
 
 
 @st.cache_data(ttl=86400, show_spinner='Running the backtest…')
@@ -523,6 +523,8 @@ with tab5:
                 '- Quarterly rebalancing trades at the end of March, June, September and December; annual '
                 'rebalancing at the end of December. In between, weights drift and nothing is traded.\n'
                 '- The weight cap moves the excess weight to the other ETFs in proportion to their weights.\n'
+                '- Sortino ratio: the target return is the risk-free rate, so only months in which a portfolio '
+                'earns less than the T-bill count as downside.\n'
                 '- Payouts: spending rate × current value at the end of each June (US fiscal year end), no '
                 'smoothing rule; real values are deflated by the chosen inflation rate.\n'
                 '- Required return = (1 + spending) × (1 + inflation) × (1 + 0.5% costs) − 1, about 7.6% with the '
@@ -542,6 +544,8 @@ with tab5:
             st.latex(r'\text{CAGR} = \Big(\prod_t (1+r_t)\Big)^{12/T} - 1, \qquad \sigma = \text{sd}(r_t)\sqrt{12}')
             st.latex(r'\text{Sharpe} = \frac{12\;\overline{r_t - r_{f,t}}}{\sqrt{12}\;\text{sd}(r_t - r_{f,t})}, \qquad '
                      r'\text{IR} = \frac{12\;\overline{r_t - r_{B,t}}}{\sqrt{12}\;\text{sd}(r_t - r_{B,t})}')
+            st.latex(r'\text{Sortino} = \frac{12\;\overline{r_t - r_{f,t}}}'
+                     r'{\sqrt{12}\;\sqrt{\tfrac{1}{T}\sum_t \min(r_t - r_{f,t},\,0)^2}}')
             st.latex(r'r_t - r_{f,t} = \alpha + \beta\,(r_{B,t} - r_{f,t}) + \varepsilon_t \quad (B = 60/40)')
             st.markdown('Alpha is annualized (×12); beta is not annualized. Max drawdown is the largest fall '
                         'of the value of 1 dollar from its previous peak.')
