@@ -2,6 +2,31 @@
 
 Inverse-volatility ETF portfolio for US endowments, compared with an equal-weight (1/N) and a 60/40 benchmark. Group assignment for 2270 Financial Modeling (Nova SBE).
 
+## The app
+
+**Live app:** [Streamlit URL]
+
+The Streamlit app lets you change the main assumptions and immediately see the effect on performance and on the comparison with the 1/N and 60/40 benchmarks:
+
+- **Assumptions (sidebar):** volatility window (21–504 trading days), transaction cost (0–50 bps), rebalancing frequency (monthly, quarterly, annual), sample period, and a portfolio builder (choose the ETFs, optional maximum weight per ETF). "Reset to defaults" restores the prospectus settings.
+- **Overview:** key figures with the difference to 60/40, growth of $1, full performance table (CAGR, volatility, Sharpe ratio, alpha, beta, information ratio, max drawdown) and a short plain-English summary.
+- **Endowment:** yearly payouts for a chosen fund size, spending rate and inflation rate; payout cuts; real value after payouts; whether the strategy met the required return.
+- **Portfolio:** current inverse-volatility weights, each ETF's volatility and share of risk, weights over time, CSV download.
+- **Crises:** drawdowns and returns in the Global Financial Crisis, the COVID crash and the 2022 rate shock.
+- **Methodology:** data, formulas, assumptions and limitations.
+
+With the default settings the app reproduces the notebook exactly. All calculations are in `core.py`, which copies the notebook's formulas, and `test_consistency.py` checks that the results match (CAGR, volatility and max drawdown of all three portfolios within 0.05 percentage points).
+
+### Run the app locally
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+python test_consistency.py       # optional: checks the app against the notebook
+streamlit run app.py             # opens http://localhost:8501
+```
+
 ## Run the notebook
 
 [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hannahsoph12/fm-portfolio-app/blob/main/Data_Backtest.ipynb)
@@ -61,5 +86,12 @@ The figures may change slightly when the notebook is re-run, because Yahoo Finan
 | File | Purpose |
 |---|---|
 | `Data_Backtest.ipynb` | Main notebook: data, backtest and all analysis |
-| `app.py` | Streamlit app (placeholder, not built yet) |
-| `requirements.txt` | Python packages for the app |
+| `app.py` | Streamlit app (user interface and charts) |
+| `core.py` | Calculations used by the app, copied from the notebook |
+| `test_consistency.py` | Checks that `core.py` reproduces the notebook's results |
+| `requirements.txt` | Python packages for the app (pinned versions) |
+| `.streamlit/config.toml` | App theme (colours and font) |
+
+## AI use
+
+Built with AI coding assistance (Claude Code); calculations verified against the notebook via `test_consistency.py`.

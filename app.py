@@ -1,4 +1,570 @@
+"""
+Streamlit app: Inverse-Volatility Endowment Portfolio.
+
+All calculations come from core.py, which copies the formulas of Data_Backtest.ipynb.
+This file only builds the user interface. Run locally with:  streamlit run app.py
+"""
+import datetime as dt
+import html
+
+import numpy as np
+import pandas as pd
+import plotly.graph_objects as go
 import streamlit as st
 
-st.title("Portfolio strategy app")
-st.write("Coming soon: the same backtest as our notebook, with adjustable assumptions.")
+import core
+
+APP_NAME = 'Inverse-Volatility Endowment Portfolio'
+GROUP_NAME = '[Group name]'
+NOTEBOOK_URL = 'https://github.com/hannahsoph12/fm-portfolio-app/blob/main/Data_Backtest.ipynb'
+SOURCE = 'Source: Yahoo Finance, FRED'
+
+# colours: the same in every chart
+BLUE, GREY, GOLD = '#0B4EA2', '#9AA3AF', '#D4A72C'
+COLORS = {'Inverse vol': BLUE, '1/N': GOLD, '60/40': GREY}
+ETF_COLORS = {'SPY': '#0B4EA2', 'EFA': '#6C9BD2', 'AGG': '#9AA3AF', 'GLD': '#D4A72C', 'VNQ': '#3F7F6E'}
+ETF_NAMES = {'SPY': 'US equities', 'EFA': 'Developed ex-US equities', 'AGG': 'US investment-grade bonds',
+             'GLD': 'Gold', 'VNQ': 'US real estate (REITs)'}
+FREQ = {'Monthly': 'monthly', 'Quarterly': 'quarterly', 'Annual': 'annually'}
+CRISES = {
+    'Global Financial Crisis (Oct 2007 – Mar 2009)': ('2007-10', '2009-03'),
+    'COVID crash (Feb – Mar 2020)':                   ('2020-02', '2020-03'),
+    '2022 rate shock (Jan – Dec 2022)':               ('2022-01', '2022-12'),
+}
+COSTS_OTHER = 0.005          # operating costs in the required return
+
+# range of the sample slider (the months of these dates are the first / last months of returns)
+SAMPLE_MIN, SAMPLE_MAX = dt.date(2005, 1, 1), dt.date(2026, 10, 31)
+DEFAULTS = {
+    'window': core.VOL_WINDOW, 'tc_bps': 10, 'freq': 'Monthly', 'sample': (SAMPLE_MIN, SAMPLE_MAX),
+    'cap': 100, 'fund': 100.0, 'spend': 5.0, 'infl': 2.0,
+    **{f'etf_{t}': True for t in core.TICKERS},
+}
+
+st.set_page_config(layout='wide', page_title=APP_NAME, initial_sidebar_state='expanded')
+
+
+# ---------------------------------------------------------------- formatting helpers
+def pct(x, d=2):
+    return '–' if pd.isna(x) else f'{x:.{d}%}'.replace('-', '−')
+
+
+def num(x, d=2):
+    return '–' if pd.isna(x) else f'{x:.{d}f}'.replace('-', '−')
+
+
+def pp(x, d=2):
+    # difference in percentage points, with sign
+    return f'{x * 100:+.{d}f} pp'.replace('-', '−')
+
+
+def month_label(m):
+    return pd.Period(m, 'M').strftime('%b %Y')
+
+
+def show_html(s):
+    # st.markdown would read "$...$" as maths, so dollar signs are escaped
+    st.markdown('<div class="x">' + s.replace('$', '&#36;') + '</div>', unsafe_allow_html=True)
+
+
+def card(key, title, note):
+    # white card with a small header (title left, source / date right)
+    box = st.container(key=f'card_{key}')
+    with box:
+        show_html(f'<div class="card-head"><span class="card-title">{html.escape(title)}</span>'
+                  f'<span class="card-note">{html.escape(note)}</span></div>')
+    return box
+
+
+def html_table(df, fmt, index_label='', text_cols=()):
+    # simple table: right-aligned numbers, thin row lines, header in small grey capitals
+    cls = lambda c: ' class="txt"' if c in text_cols else ''
+    head = ''.join(f'<th{cls(c)}>{html.escape(str(c))}</th>' for c in df.columns)
+    body = ''
+    for idx, row in df.iterrows():
+        cells = ''.join(f'<td{cls(col)}>{fmt(idx, col, v)}</td>' for col, v in row.items())
+        body += f'<tr><th scope="row">{html.escape(str(idx))}</th>{cells}</tr>'
+    return (f'<table class="dt"><thead><tr><th>{html.escape(index_label)}</th>{head}</tr></thead>'
+            f'<tbody>{body}</tbody></table>')
+
+
+def note(text):
+    show_html(f'<div class="note">{text}</div>')
+
+
+def style_fig(fig, height=340, yfmt=None, xdates=True):
+    fig.update_layout(
+        template='simple_white', height=height, margin=dict(l=4, r=8, t=28, b=4),
+        font=dict(family='Inter, sans-serif', size=12, color='#1A1F2B'),
+        hovermode='x unified', hoverlabel=dict(font_size=11, bgcolor='white', bordercolor='#E3E7ED'),
+        legend=dict(orientation='h', x=0, y=1.0, xanchor='left', yanchor='bottom', title=None,
+                    font=dict(size=11)),
+        paper_bgcolor='white', plot_bgcolor='white',
+    )
+    fig.update_xaxes(showgrid=False, linecolor='#C9CED6', tickcolor='#C9CED6', ticks='outside')
+    fig.update_yaxes(showgrid=True, gridcolor='#ECEFF3', gridwidth=1, zeroline=False,
+                     linecolor='#C9CED6', tickcolor='#C9CED6', ticks='outside')
+    if xdates:
+        fig.update_xaxes(hoverformat='%b %Y')
+    if yfmt:
+        fig.update_yaxes(tickformat=yfmt)
+    return fig
+
+
+def plot(fig):
+    st.plotly_chart(fig, theme=None, config={'displayModeBar': False, 'responsive': True})
+
+
+def line_chart(df, yfmt, height=340, hover='.2f'):
+    fig = go.Figure()
+    for name in df:
+        fig.add_trace(go.Scatter(x=df.index, y=df[name], name=name, mode='lines',
+                                 line=dict(color=COLORS.get(name, BLUE), width=1.8),
+                                 hovertemplate=f'%{{y:{hover}}}<extra></extra>'))
+    return style_fig(fig, height, yfmt)
+
+
+# ---------------------------------------------------------------- styling
+CSS = """
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+.stApp :is(p, li, label, input, textarea, button, h1, h2, h3, h4, h5, h6, td, th, div, a, summary, small, strong, code) {
+  font-family: 'Inter', sans-serif;
+}
+.kpi-value, .kpi-delta, table.dt td, .settings, .verdict { font-variant-numeric: tabular-nums; }
+[data-testid="stMarkdownContainer"]:has(> .x) { margin-bottom: 0 !important; }
+div[class*="st-key-card_"] [data-testid="stMarkdownContainer"] :is(p, li) { font-size: 13.5px; line-height: 1.55; }
+
+/* hide Streamlit's header, menu and footer (keep the button that reopens the sidebar) */
+header[data-testid="stHeader"] { visibility: hidden; background: transparent; }
+[data-testid="stExpandSidebarButton"] { visibility: visible; z-index: 1000001; color: #FFFFFF; }
+[data-testid="stToolbar"], [data-testid="stMainMenu"], [data-testid="stAppDeployButton"],
+#MainMenu, footer { display: none !important; }
+
+/* blue top bar */
+.topbar { position: fixed; top: 0; left: 0; right: 0; height: 48px; z-index: 1000000;
+  background: #0B4EA2; color: #FFFFFF; display: flex; align-items: center;
+  justify-content: space-between; padding: 0 24px 0 56px; }
+.topbar .brand { font-weight: 600; font-size: 15px; letter-spacing: 0.01em; }
+.topbar .asof { font-size: 12px; opacity: 0.9; }
+[data-testid="stMainBlockContainer"] { padding-top: 64px; padding-bottom: 32px; max-width: 1440px; }
+section[data-testid="stSidebar"] { border-right: 1px solid #E3E7ED; }
+[data-testid="stSidebarHeader"] { height: 56px; }
+
+/* page heading */
+.subtitle { color: #4B5563; font-size: 14px; margin: -4px 0 2px 0; }
+.settings { color: #6B7280; font-size: 12px; margin-bottom: 4px; }
+.sb-title { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;
+  color: #6B7280; margin: 0 0 4px 0; }
+
+/* tabs as a horizontal navigation */
+[data-testid="stTabs"] [role="tablist"] { gap: 4px; border-bottom: 1px solid #E3E7ED; }
+[data-testid="stTab"] { border-radius: 0; background: transparent; padding: 10px 14px;
+  border-bottom: 2px solid transparent; margin-bottom: -1px; }
+[data-testid="stTab"] p { font-size: 14px; font-weight: 500; color: #4B5563; }
+[data-testid="stTab"][aria-selected="true"] { border-bottom: 2px solid #0B4EA2; }
+[data-testid="stTab"][aria-selected="true"] p { color: #0B4EA2; font-weight: 600; }
+
+/* cards */
+div[class*="st-key-card_"] { background: #FFFFFF; border: 1px solid #E3E7ED; border-radius: 4px;
+  box-shadow: none; padding: 16px; gap: 8px; }
+.card-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline;
+  column-gap: 16px; row-gap: 2px; margin-bottom: 2px; }
+.card-title { font-size: 13px; font-weight: 600; color: #1A1F2B; }
+.card-note { font-size: 11px; color: #6B7280; text-align: right; }
+.foot { font-size: 11px; color: #6B7280; margin-top: 6px; line-height: 1.45; }
+
+/* KPI tiles */
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 4px; }
+.kpi { background: #FFFFFF; border: 1px solid #E3E7ED; border-radius: 4px; padding: 14px 16px; }
+.kpi-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: #6B7280; }
+.kpi-value { font-size: 26px; font-weight: 600; color: #1A1F2B; line-height: 1.25; margin-top: 4px; }
+.kpi-delta { font-size: 12px; font-weight: 500; margin-top: 2px; }
+.kpi-note { font-size: 11px; color: #6B7280; margin-top: 6px; }
+.up { color: #0A7F3F; } .down { color: #C0392B; }
+@media (max-width: 900px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* tables */
+table.dt { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.dt th, table.dt td { padding: 6px 8px; border: none; border-bottom: 1px solid #EDF0F4; white-space: nowrap; }
+table.dt td.txt, table.dt thead th.txt { text-align: left; }
+table.dt thead th { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;
+  color: #6B7280; text-align: right; border-bottom: 1px solid #D5DAE1; }
+table.dt thead th:first-child, table.dt tbody th { text-align: left; }
+table.dt tbody th { font-weight: 500; color: #1A1F2B; }
+table.dt td { text-align: right; color: #1A1F2B; }
+table.dt tr:last-child th, table.dt tr:last-child td { border-bottom: none; }
+
+/* plain notes instead of coloured boxes */
+.note { border-left: 3px solid #0B4EA2; padding: 6px 12px; color: #374151; font-size: 13px;
+  background: #FFFFFF; margin: 4px 0; }
+.note.warn { border-left-color: #C0392B; }
+.verdict { font-size: 14px; color: #1A1F2B; margin: 2px 0; }
+
+/* footer */
+.disclosure { color: #6B7280; font-size: 11px; border-top: 1px solid #E3E7ED; padding-top: 10px; margin-top: 24px; }
+</style>
+"""
+
+
+# ---------------------------------------------------------------- data (cached for one day)
+@st.cache_data(ttl=86400, show_spinner='Loading prices from Yahoo Finance…')
+def get_prices():
+    return core.load_prices(core.TICKERS, core.START, core.END)
+
+
+@st.cache_data(ttl=86400, show_spinner='Loading the T-bill rate from FRED…')
+def get_rf():
+    try:
+        return core.load_rf(core.START, core.END), None
+    except Exception:
+        return None, 'FRED could not be reached, so the risk-free rate is set to 0 (Sharpe ratio and alpha use rf = 0).'
+
+
+@st.cache_data(ttl=86400, show_spinner='Running the backtest…')
+def get_run(window, tc, freq, tickers, cap, first_month, last_month):
+    prices = get_prices()
+    rf, _ = get_rf()
+    return core.run_strategy(prices, rf, window=window, tc=tc, rebal_freq=freq, tickers=list(tickers),
+                             max_weight=cap, first_month=first_month, last_month=last_month)
+
+
+def reset_defaults():
+    for k, v in DEFAULTS.items():
+        st.session_state[k] = v
+
+
+for k, v in DEFAULTS.items():
+    st.session_state.setdefault(k, v)
+
+st.markdown(CSS, unsafe_allow_html=True)    # styles are injected directly (no wrapper)
+
+try:
+    prices = get_prices()
+except Exception:
+    show_html(f'<div class="topbar"><span class="brand">{APP_NAME}</span></div>')
+    note('Price data could not be loaded from Yahoo Finance. Please reload the page in a few minutes.')
+    st.stop()
+rf_all, rf_msg = get_rf()
+last_date = prices.index[-1]
+AS_OF = f'As of {last_date:%d %b %Y}'
+
+show_html(f'<div class="topbar"><span class="brand">{APP_NAME}</span>'
+          f'<span class="asof">Data as of {last_date:%d %B %Y}</span></div>')
+
+# ---------------------------------------------------------------- sidebar
+with st.sidebar:
+    show_html('<div class="sb-title">Assumptions</div>')
+    st.slider('Volatility window (trading days)', 21, 504, key='window',
+              help='Number of past daily returns used to estimate each ETF\'s volatility.')
+    st.slider('Transaction cost (bps per $ traded)', 0, 50, key='tc_bps')
+    st.selectbox('Rebalancing', list(FREQ), key='freq',
+                 help='Between rebalancing dates the weights drift with prices (no trades, no costs).')
+    st.slider('Sample (first and last month of returns)', min_value=SAMPLE_MIN, max_value=SAMPLE_MAX,
+              key='sample', format='MMM YYYY',
+              help='The sample starts at the earliest when the first weights can be computed.')
+    with st.expander('Portfolio builder'):
+        for t in core.TICKERS:
+            st.checkbox(f'{t} · {ETF_NAMES[t]}', key=f'etf_{t}')
+        st.slider('Max weight per asset (%)', 20, 100, key='cap', help='100% = no cap. '
+                  'The excess weight goes to the other ETFs in proportion to their weights.')
+    st.button('Reset to defaults', on_click=reset_defaults, width='stretch')
+    show_html('<div class="settings">Defaults reproduce the prospectus results.</div>')
+
+selected = tuple(t for t in core.TICKERS if st.session_state[f'etf_{t}'])
+window = st.session_state['window']
+tc = st.session_state['tc_bps'] / 10000
+freq_label = st.session_state['freq']
+cap = st.session_state['cap'] / 100
+first_month, last_month = (f'{d:%Y-%m}' for d in st.session_state['sample'])
+
+# ---------------------------------------------------------------- heading
+show_html('<div class="subtitle">Backtest of a stability-first ETF allocation for US university endowments '
+          'with &#36;50m–&#36;1bn in assets, compared with 1/N and 60/40 benchmarks.</div>')
+
+if len(selected) < 2:
+    note('Select at least two ETFs in the portfolio builder.')
+    st.stop()
+
+try:
+    run = get_run(window, tc, FREQ[freq_label], selected, None if cap >= 1 else cap, first_month, last_month)
+except ValueError as e:
+    note(html.escape(str(e)) + ' Choose a longer sample in the sidebar.')
+    st.stop()
+
+rets, rf = run['rets'], run['rf']
+perf = core.performance_table(rets, rf)
+start_m, end_m = rets.index[0], rets.index[-1]
+SAMPLE = f'{start_m:%b %Y} – {end_m:%b %Y}'
+eff_cap = max(cap, 1 / len(selected))
+show_html(f'<div class="settings">Sample {SAMPLE} ({len(rets)} months) · {window}-day volatility · '
+          f'{st.session_state["tc_bps"]} bps costs · {freq_label.lower()} rebalancing · '
+          f'{len(selected)} ETFs ({", ".join(selected)}) · '
+          f'{"no cap" if cap >= 1 else f"max weight {eff_cap:.0%}"}</div>')
+if rf_msg:
+    note(rf_msg)
+if cap < 1 / len(selected):
+    note(f'A cap of {cap:.0%} is not possible with {len(selected)} ETFs; the cap is set to {eff_cap:.1%} (equal weights).')
+
+tab1, tab2, tab3, tab4, tab5 = st.tabs(['Overview', 'Endowment', 'Portfolio', 'Crises', 'Methodology'])
+
+# ================================================================ TAB 1: OVERVIEW
+with tab1:
+    iv, bm = perf['Inverse vol'], perf['60/40']
+
+    def kpi(label, value, diff, better_if_higher, diff_text):
+        good = diff > 0 if better_if_higher else diff < 0
+        cls = 'up' if good else 'down'
+        if abs(diff) < 1e-12:
+            cls = ''
+        return (f'<div class="kpi"><div class="kpi-label">{label}</div><div class="kpi-value">{value}</div>'
+                f'<div class="kpi-delta {cls}">{diff_text} vs 60/40</div>'
+                f'<div class="kpi-note">Inverse vol · {SAMPLE}</div></div>')
+
+    show_html('<div class="kpis">'
+              + kpi('CAGR', pct(iv['CAGR']), iv['CAGR'] - bm['CAGR'], True, pp(iv['CAGR'] - bm['CAGR']))
+              + kpi('Volatility', pct(iv['Ann. volatility']), iv['Ann. volatility'] - bm['Ann. volatility'],
+                    False, pp(iv['Ann. volatility'] - bm['Ann. volatility']))
+              + kpi('Sharpe ratio', num(iv['Sharpe ratio']), iv['Sharpe ratio'] - bm['Sharpe ratio'], True,
+                    f"{iv['Sharpe ratio'] - bm['Sharpe ratio']:+.2f}".replace('-', '−'))
+              + kpi('Max drawdown', pct(iv['Max drawdown']), iv['Max drawdown'] - bm['Max drawdown'], True,
+                    pp(iv['Max drawdown'] - bm['Max drawdown']))
+              + '</div>')
+
+    # short plain-English summary
+    better = 'better' if iv['Sharpe ratio'] > bm['Sharpe ratio'] else 'worse'
+    signif = ('statistically significant' if abs(iv['Alpha t-stat']) >= 2
+              else 'not statistically significant')
+    note(f"From {SAMPLE}, the inverse-volatility portfolio grew by {pct(iv['CAGR'])} a year with "
+         f"{pct(iv['Ann. volatility'])} volatility, against {pct(bm['CAGR'])} and {pct(bm['Ann. volatility'])} "
+         f"for 60/40. Its largest fall from a peak was {pct(iv['Max drawdown'], 1)}, compared with "
+         f"{pct(bm['Max drawdown'], 1)} for 60/40. Per unit of risk it did {better} than 60/40 "
+         f"(Sharpe {num(iv['Sharpe ratio'])} vs {num(bm['Sharpe ratio'])}), and its alpha of "
+         f"{pct(iv['Alpha vs 60/40 (ann.)'])} a year is {signif} (t = {num(iv['Alpha t-stat'])}).")
+
+    c1, c2 = st.columns([5, 4], gap='small')
+    with c1:
+        with card('growth', 'Growth of $1, net of transaction costs', SOURCE):
+            growth = pd.DataFrame({n: core.wealth(rets[n]) for n in core.PORTFOLIOS})
+            fig = line_chart(growth, yfmt='$.2f', height=360, hover='$.2f')
+            fig.add_hline(y=1, line=dict(color='#C9CED6', width=1, dash='dot'))
+            plot(fig)
+    with c2:
+        with card('perf', 'Performance measures', 'Monthly data, net of costs'):
+            pct_rows = {'Ann. mean return', 'CAGR', 'Ann. volatility', 'Alpha vs 60/40 (ann.)', 'Max drawdown'}
+
+            def fmt_perf(row, col, v):
+                if row == 'Final value of $1':
+                    return '–' if pd.isna(v) else f'${v:.2f}'
+                return pct(v) if row in pct_rows else num(v)
+            show_html(html_table(perf, fmt_perf))
+            show_html('<div class="foot">Alpha, beta and information ratio vs 60/40 '
+                      '(regression on excess returns). – = not defined for 60/40 against itself.</div>')
+
+# ================================================================ TAB 2: ENDOWMENT
+with tab2:
+    i1, i2, i3 = st.columns(3)
+    i1.number_input('Fund size ($m)', min_value=1.0, max_value=10000.0, step=10.0, key='fund', format='%.0f')
+    i2.slider('Spending rate (% of value, paid each June)', 3.0, 7.0, step=0.1, key='spend')
+    i3.number_input('Inflation (% per year)', min_value=0.0, max_value=10.0, step=0.1, key='infl', format='%.1f')
+    fund, spend, infl = st.session_state['fund'], st.session_state['spend'] / 100, st.session_state['infl'] / 100
+
+    sims = {n: core.payout_simulation(rets[n], fund, spend, infl) for n in core.PORTFOLIOS}
+    payouts = pd.DataFrame({n: sims[n][1] for n in core.PORTFOLIOS})
+    real_vals = pd.DataFrame({n: sims[n][2] for n in core.PORTFOLIOS})
+
+    if payouts.empty:
+        note('The selected sample contains no June, so there is no payout to show.')
+    else:
+        c1, c2 = st.columns(2, gap='small')
+        with c1:
+            with card('payout', 'Yearly payout ($m)', f'Paid at the end of June · {SOURCE}'):
+                fig = go.Figure()
+                for n in core.PORTFOLIOS:
+                    fig.add_trace(go.Bar(x=payouts.index, y=payouts[n], name=n, marker_color=COLORS[n],
+                                         hovertemplate='$%{y:.2f}m<extra></extra>'))
+                style_fig(fig, 320, xdates=False)
+                fig.update_layout(barmode='group', bargap=0.25, bargroupgap=0.05)
+                fig.update_xaxes(tickformat='d', title=None, hoverformat='d')
+                fig.update_yaxes(tickprefix='$', ticksuffix='m')
+                plot(fig)
+        with c2:
+            with card('real', 'Real endowment value after payouts ($m)',
+                      f'Start-year dollars, deflated at {infl:.1%} a year'):
+                fig = line_chart(real_vals, yfmt=None, height=320, hover='$.1f')
+                fig.update_yaxes(tickprefix='$', ticksuffix='m')
+                fig.add_hline(y=fund, line=dict(color='#C9CED6', width=1, dash='dot'))
+                plot(fig)
+
+        rows = {}
+        for n in core.PORTFOLIOS:
+            values, p, real = sims[n]
+            cuts = core.payout_cuts(p)
+            rows[n] = {
+                'Total payouts ($m)':        f'${p.sum():,.1f}',
+                'Largest payout cut':        pct(cuts['largest_cut'], 1),
+                'Year of largest cut':       f"FY{cuts['year']}" if cuts['year'] else '–',
+                'Years with a payout cut':   f"{cuts['n_cuts']} of {cuts['n_changes']}",
+                'Final nominal value ($m)':  f'${values.iloc[-1]:,.1f}',
+                'Final real value ($m)':     f'${real.iloc[-1]:,.1f}',
+                'Real value vs start':       pct(real.iloc[-1] / fund - 1, 1),
+            }
+        with card('payout_table', 'Payout stability', f'{len(payouts)} payouts, FY{payouts.index[0]}–FY{payouts.index[-1]} · {AS_OF}'):
+            show_html(html_table(pd.DataFrame(rows), lambda r, c, v: v))
+
+        required = (1 + spend) * (1 + infl) * (1 + COSTS_OTHER) - 1
+        with card('verdict', 'Required return', 'Client objective: preserve real value after spending'):
+            show_html(f'<div class="verdict">Required return = (1 + {spend:.1%} spending) × (1 + {infl:.1%} inflation) '
+                      f'× (1 + {COSTS_OTHER:.1%} costs) − 1 = <b>{pct(required)}</b></div>')
+            for n in core.PORTFOLIOS:
+                c = perf.loc['CAGR', n]
+                gap = c - required
+                word = 'met' if gap >= 0 else 'did not meet'
+                cls = 'up' if gap >= 0 else 'down'
+                show_html(f'<div class="verdict">{n}: CAGR {pct(c)} – <span class="{cls}">{word}</span> '
+                          f'the required return ({pp(gap)}).</div>')
+
+# ================================================================ TAB 3: PORTFOLIO
+with tab3:
+    d = core.daily_returns(prices)
+    w_all = core.inv_vol_weights(d, window, None if cap >= 1 else cap, list(selected))
+    w_now = w_all.iloc[-1]
+    vol_now = core.month_end_vol(d, window, list(selected)).iloc[-1]
+    rc_now = core.risk_contributions(w_now, d[list(selected)].iloc[-window:].cov())
+    based_on = f'Based on {window} daily returns up to {last_date:%d %b %Y}'
+
+    c1, c2 = st.columns([2, 3], gap='small')
+    with c1:
+        with card('w_now', 'Current weights', based_on):
+            order = w_now.sort_values().index
+            fig = go.Figure(go.Bar(x=w_now[order], y=list(order), orientation='h',
+                                   marker_color=[ETF_COLORS[t] for t in order],
+                                   text=[pct(v, 1) for v in w_now[order]], textposition='outside',
+                                   hovertemplate='%{y}: %{x:.1%}<extra></extra>'))
+            style_fig(fig, 260, xdates=False)
+            fig.update_layout(hovermode='closest', showlegend=False)
+            fig.update_xaxes(tickformat='.0%', range=[0, max(w_now.max() * 1.25, 0.3)], showgrid=True,
+                             gridcolor='#ECEFF3')
+            fig.update_yaxes(showgrid=False)
+            plot(fig)
+    with c2:
+        with card('w_table', 'Volatility, weight and share of risk', based_on):
+            tbl = pd.DataFrame({'Asset class': [ETF_NAMES[t] for t in selected],
+                                'Volatility (ann.)': vol_now[list(selected)].values,
+                                'Weight': w_now[list(selected)].values,
+                                'Share of risk': rc_now[list(selected)].values}, index=list(selected))
+            show_html(html_table(tbl, lambda r, c, v: v if c == 'Asset class' else pct(v, 1),
+                                 text_cols=('Asset class',)))
+            show_html('<div class="foot">Share of risk = w<sub>i</sub>(Σw)<sub>i</sub> / '
+                      'w′Σw, using the covariance of the same daily returns.</div>')
+
+    with card('w_hist', 'Weights over time (inverse vol)',
+              f'{SAMPLE} · after each month-end trade; drifted between rebalancing dates'):
+        held = run['held_weights']['Inverse vol'][list(selected)]
+        fig = go.Figure()
+        for t in selected:
+            fig.add_trace(go.Scatter(x=held.index, y=held[t], name=t, mode='lines', stackgroup='w',
+                                     line=dict(width=0.5, color=ETF_COLORS[t]), fillcolor=ETF_COLORS[t] + 'D9',
+                                     hovertemplate='%{y:.1%}<extra></extra>'))
+        style_fig(fig, 320, yfmt='.0%')
+        fig.update_yaxes(range=[0, 1])
+        plot(fig)
+        st.download_button('Download weights (CSV)', held.to_csv(float_format='%.6f').encode('utf-8'),
+                           file_name='inverse_vol_weights.csv', mime='text/csv')
+
+# ================================================================ TAB 4: CRISES
+with tab4:
+    crisis = st.selectbox('Crisis period', list(CRISES), key='crisis')
+    c_start, c_end = CRISES[crisis]
+    in_sample = (pd.Period(c_start, 'M') >= start_m.to_period('M')) and (pd.Period(c_end, 'M') <= end_m.to_period('M'))
+    if not in_sample:
+        note('This crisis is not fully inside the selected sample. Extend the sample in the sidebar.')
+    else:
+        win = rets.loc[c_start:c_end]
+        dd = pd.DataFrame({n: core.drawdown(win[n]) for n in core.PORTFOLIOS})
+        c1, c2 = st.columns([3, 2], gap='small')
+        with c1:
+            with card('crisis_dd', 'Drawdown during the crisis',
+                      f'{month_label(c_start)} – {month_label(c_end)} · month-end values'):
+                fig = line_chart(dd, yfmt='.0%', height=320, hover='.1%')
+                plot(fig)
+        with c2:
+            with card('crisis_tbl', 'Crisis performance', f'Net of costs · {SOURCE}'):
+                ct = pd.DataFrame({'Total return': (1 + win).prod() - 1,
+                                   'Max drawdown': dd.min()})
+                show_html(html_table(ct, lambda r, c, v: pct(v)))
+                show_html('<div class="foot">Monthly data: losses within a month '
+                          '(e.g. the low of 23 March 2020) are not fully captured.</div>')
+
+    with card('full_dd', 'Drawdown from previous peak, full sample', f'{SAMPLE} · {SOURCE}'):
+        dd_full = pd.DataFrame({n: core.drawdown(rets[n]) for n in core.PORTFOLIOS})
+        plot(line_chart(dd_full, yfmt='.0%', height=320, hover='.1%'))
+
+# ================================================================ TAB 5: METHODOLOGY
+with tab5:
+    c1, c2 = st.columns(2, gap='small')
+    with c1:
+        with card('m_data', 'Data', SOURCE):
+            st.markdown(
+                '- **Prices:** daily adjusted closes from Yahoo Finance (`yfinance`, `auto_adjust=True`, so '
+                'returns include dividends), 1 Dec 2004 – 30 Oct 2026.\n'
+                '- **ETFs:** SPY (US equities), EFA (developed ex-US equities), AGG (US bonds), GLD (gold), '
+                'VNQ (US REITs).\n'
+                '- **Risk-free rate:** 3-month T-bill (FRED series DTB3), converted to a monthly rate '
+                '(1 + r/100)^(1/12) − 1 and lagged one month.\n'
+                '- **Frequency:** daily returns for volatility, monthly returns for the portfolios.')
+    with c2:
+        with card('m_assump', 'Assumptions', 'Defaults reproduce the prospectus results'):
+            st.markdown(
+                '- Volatility window 252 trading days; monthly rebalancing; costs of 10 bps per dollar traded, '
+                'including the first purchase from cash, deducted from the next month\'s return.\n'
+                '- 1/N holds the selected ETFs in equal weights; 60/40 is always 60% SPY and 40% AGG. All three '
+                'use the same dates and costs.\n'
+                '- Quarterly rebalancing trades at the end of March, June, September and December; annual '
+                'rebalancing at the end of December. In between, weights drift and nothing is traded.\n'
+                '- The weight cap moves the excess weight to the other ETFs in proportion to their weights.\n'
+                '- Payouts: spending rate × current value at the end of each June (US fiscal year end), no '
+                'smoothing rule; real values are deflated by the chosen inflation rate.\n'
+                '- Required return = (1 + spending) × (1 + inflation) × (1 + 0.5% costs) − 1, about 7.6% with the '
+                'defaults.')
+
+    with card('m_formulas', 'Strategy and formulas', 'Same as Data_Backtest.ipynb'):
+        f1, f2 = st.columns(2, gap='medium')
+        with f1:
+            st.markdown('Inverse-volatility weights at each month-end, held during the next month '
+                        '(σ from the last N daily returns):')
+            st.latex(r'w_i = \frac{1/\sigma_i}{\sum_{j} 1/\sigma_j}, \qquad \sigma_i = \text{sd}(r^{daily}_i)\,\sqrt{252}')
+            st.markdown('Net return after trading costs c (turnover = sum of absolute weight changes, '
+                        'charged in the next month):')
+            st.latex(r'r^{net}_{t+1} = \sum_i w_{i,t}\, r_{i,t+1} \;-\; c \sum_i \left| w^{target}_{i,t} - w^{drift}_{i,t} \right|')
+        with f2:
+            st.markdown('Performance measures from T monthly returns:')
+            st.latex(r'\text{CAGR} = \Big(\prod_t (1+r_t)\Big)^{12/T} - 1, \qquad \sigma = \text{sd}(r_t)\sqrt{12}')
+            st.latex(r'\text{Sharpe} = \frac{12\;\overline{r_t - r_{f,t}}}{\sqrt{12}\;\text{sd}(r_t - r_{f,t})}, \qquad '
+                     r'\text{IR} = \frac{12\;\overline{r_t - r_{B,t}}}{\sqrt{12}\;\text{sd}(r_t - r_{B,t})}')
+            st.latex(r'r_t - r_{f,t} = \alpha + \beta\,(r_{B,t} - r_{f,t}) + \varepsilon_t \quad (B = 60/40)')
+            st.markdown('Alpha is annualized (×12); beta is not annualized. Max drawdown is the largest fall '
+                        'of the value of 1 dollar from its previous peak.')
+
+    c1, c2 = st.columns(2, gap='small')
+    with c1:
+        with card('m_limits', 'Limitations', 'Read before using the results'):
+            st.markdown(
+                '- **Correlations are ignored:** inverse-volatility weights equalize risk only if the ETFs are '
+                'uncorrelated. The three equity-like ETFs move together, so they carry more than their share '
+                'of risk.\n'
+                '- **Bond-heavy:** the portfolio holds a large share of AGG, so it is exposed to interest-rate '
+                'risk. In 2022 stocks and bonds fell together and the strategy lost about as much as in 2008.\n'
+                '- **Past ≠ future:** the results are a backtest over one historical period; volatilities, '
+                'correlations and returns can change.\n'
+                '- The DTB3 rate is quoted on a discount basis and is used as an annual yield (about 0.04 pp '
+                'per year lower on average). Taxes, fees other than trading costs, and market impact are ignored.')
+    with c2:
+        with card('m_source', 'Source code and AI use', 'GitHub'):
+            st.markdown(f'Notebook with all calculations: [Data_Backtest.ipynb on GitHub]({NOTEBOOK_URL})')
+            st.markdown('Built with AI coding assistance (Claude Code); calculations verified against the '
+                        'notebook via `test_consistency.py`.')
+
+# ---------------------------------------------------------------- footer
+show_html(f'<div class="disclosure">Backtested, hypothetical results. Past performance is not indicative of '
+          f'future results. For educational purposes only – not investment advice. {GROUP_NAME}, Nova SBE, 2026.</div>')

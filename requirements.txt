@@ -1,7 +1,6 @@
-streamlit
-yfinance
-pandas
-numpy
-matplotlib
-statsmodels
-pandas-datareader
+streamlit==1.67.0
+yfinance==1.8.0
+pandas==3.0.3
+numpy==2.4.6
+plotly==7.2.0
+requests==2.34.2
