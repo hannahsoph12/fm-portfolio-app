@@ -256,6 +256,11 @@ def max_drawdown(r):
     return (w / w.cummax() - 1).min()
 
 
+def calmar(r):
+    # yearly growth per unit of worst loss: CAGR / size of the max drawdown (abs makes it positive)
+    return cagr(r) / abs(max_drawdown(r))
+
+
 def drawdown(r, start_label=None):
     # drawdown over time: value / previous peak - 1
     w = wealth(r, start_label)
@@ -274,6 +279,7 @@ def performance_table(rets, rf, bench_name=BENCH):
             'Ann. volatility':        ann_vol(r),
             'Sharpe ratio':           sharpe(r, rf),
             'Sortino ratio':          sortino(r, rf),
+            'Calmar ratio':           calmar(r),
             'Alpha vs 60/40 (ann.)':  alpha,
             'Alpha t-stat':           t_alpha,
             'Beta vs 60/40':          beta,
