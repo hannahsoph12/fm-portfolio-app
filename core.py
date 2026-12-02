@@ -292,6 +292,14 @@ def performance_table(rets, rf, bench_name=BENCH):
     return perf
 
 
+# ---------- Vol-matched 60/40 (section 9a) ----------
+def vol_matched(r, bench, rf):
+    # diagnostic check, not a tradable strategy: k uses full-sample volatility (look-ahead)
+    # k = strategy vol / benchmark vol; hold k in the benchmark and (1 - k) in T-bills
+    k = ann_vol(r) / ann_vol(bench)
+    return k, k * bench + (1 - k) * rf
+
+
 # ---------- Endowment payouts (section 10a) ----------
 def payout_simulation(returns, start_value=100.0, spending_rate=0.05, inflation=0.02):
     # follows the endowment month by month; at the end of every June it pays out

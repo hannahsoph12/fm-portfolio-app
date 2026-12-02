@@ -498,7 +498,17 @@ with tab4:
 
     with card('full_dd', 'Drawdown from previous peak, full sample', f'{SAMPLE} · {SOURCE}'):
         dd_full = pd.DataFrame({n: core.drawdown(rets[n]) for n in core.PORTFOLIOS})
-        plot(line_chart(dd_full, yfmt='.0%', height=320, hover='.1%'))
+        k, vm = core.vol_matched(rets['Inverse vol'], rets['60/40'], rf)
+        dd_vm = core.drawdown(vm)
+        fig = line_chart(dd_full, yfmt='.0%', height=320, hover='.1%')
+        fig.add_trace(go.Scatter(x=dd_vm.index, y=dd_vm, name='60/40, same volatility', mode='lines',
+                                 line=dict(color='#1A1F2B', width=1.4, dash='dash'),
+                                 hovertemplate='%{y:.1%}<extra></extra>'))
+        plot(fig)
+        show_html(f'<div class="foot">The dashed line is 60/40 scaled to the volatility of the inverse-volatility '
+                  f'portfolio (k = {k:.2f}, rest in T-bills): its max drawdown is {pct(dd_vm.min())} vs '
+                  f'{pct(dd_full["Inverse vol"].min())} for the strategy – a diagnostic check that uses '
+                  f'full-sample volatility, not a tradable strategy.</div>')
 
 # ================================================================ TAB 5: METHODOLOGY
 with tab5:
