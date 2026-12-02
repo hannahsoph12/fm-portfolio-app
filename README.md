@@ -4,7 +4,9 @@ Inverse-volatility ETF portfolio for US endowments, compared with an equal-weigh
 
 ## The app
 
-**Live app:** [Streamlit URL]
+**Live app:** https://fm-portfolio-app-cm.streamlit.app
+
+**Source code:** https://github.com/hannahsoph12/fm-portfolio-app
 
 The Streamlit app lets you change the main assumptions and immediately see the effect on performance and on the comparison with the 1/N and 60/40 benchmarks:
 

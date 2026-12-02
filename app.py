@@ -15,7 +15,7 @@ import streamlit as st
 import core
 
 APP_NAME = 'Inverse-Volatility Endowment Portfolio'
-GROUP_NAME = '[Group name]'
+GROUP_NAME = 'Group CM'
 NOTEBOOK_URL = 'https://github.com/hannahsoph12/fm-portfolio-app/blob/main/Data_Backtest.ipynb'
 SOURCE = 'Source: Yahoo Finance, FRED'
 
@@ -41,7 +41,7 @@ DEFAULTS = {
     **{f'etf_{t}': True for t in core.TICKERS},
 }
 
-st.set_page_config(layout='wide', page_title=APP_NAME, initial_sidebar_state='expanded')
+st.set_page_config(layout='wide', page_title=APP_NAME, initial_sidebar_state='auto')
 
 
 # ---------------------------------------------------------------- formatting helpers
@@ -84,8 +84,8 @@ def html_table(df, fmt, index_label='', text_cols=()):
     for idx, row in df.iterrows():
         cells = ''.join(f'<td{cls(col)}>{fmt(idx, col, v)}</td>' for col, v in row.items())
         body += f'<tr><th scope="row">{html.escape(str(idx))}</th>{cells}</tr>'
-    return (f'<table class="dt"><thead><tr><th>{html.escape(index_label)}</th>{head}</tr></thead>'
-            f'<tbody>{body}</tbody></table>')
+    return (f'<div class="tbl-wrap"><table class="dt"><thead><tr><th>{html.escape(index_label)}</th>{head}</tr></thead>'
+            f'<tbody>{body}</tbody></table></div>')
 
 
 def note(text):
@@ -137,9 +137,12 @@ div[class*="st-key-card_"] [data-testid="stMarkdownContainer"] :is(p, li) { font
 
 /* hide Streamlit's header, menu and footer (keep the button that reopens the sidebar) */
 header[data-testid="stHeader"] { visibility: hidden; background: transparent; }
-[data-testid="stExpandSidebarButton"] { visibility: visible; z-index: 1000001; color: #FFFFFF; }
-[data-testid="stToolbar"], [data-testid="stMainMenu"], [data-testid="stAppDeployButton"],
-#MainMenu, footer { display: none !important; }
+/* the toolbar must stay in the page: it holds the button that reopens the sidebar */
+[data-testid="stToolbar"] { visibility: hidden; }
+header[data-testid="stHeader"] { z-index: 1000001; }
+[data-testid="stExpandSidebarButton"] { visibility: visible; color: #FFFFFF; }
+[data-testid="stExpandSidebarButton"], [data-testid="stExpandSidebarButton"] * { color: #FFFFFF !important; }
+[data-testid="stMainMenu"], [data-testid="stAppDeployButton"], #MainMenu, footer { display: none !important; }
 
 /* blue top bar */
 .topbar { position: fixed; top: 0; left: 0; right: 0; height: 48px; z-index: 1000000;
@@ -184,14 +187,16 @@ div[class*="st-key-card_"] { background: #FFFFFF; border: 1px solid #E3E7ED; bor
 .up { color: #0A7F3F; } .down { color: #C0392B; }
 @media (max-width: 900px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
-/* tables */
+/* tables (scroll sideways on narrow screens instead of being cut off) */
+.tbl-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 table.dt { width: 100%; border-collapse: collapse; font-size: 13px; }
 table.dt th, table.dt td { padding: 6px 8px; border: none; border-bottom: 1px solid #EDF0F4; white-space: nowrap; }
 table.dt td.txt, table.dt thead th.txt { text-align: left; }
 table.dt thead th { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;
   color: #6B7280; text-align: right; border-bottom: 1px solid #D5DAE1; }
 table.dt thead th:first-child, table.dt tbody th { text-align: left; }
-table.dt tbody th { font-weight: 500; color: #1A1F2B; }
+table.dt tbody th { font-weight: 500; color: #1A1F2B; white-space: normal; min-width: 92px; }
+table.dt td.txt { white-space: normal; min-width: 110px; }
 table.dt td { text-align: right; color: #1A1F2B; }
 table.dt tr:last-child th, table.dt tr:last-child td { border-bottom: none; }
 
@@ -200,6 +205,23 @@ table.dt tr:last-child th, table.dt tr:last-child td { border-bottom: none; }
   background: #FFFFFF; margin: 4px 0; }
 .note.warn { border-left-color: #C0392B; }
 .verdict { font-size: 14px; color: #1A1F2B; margin: 2px 0; }
+
+/* phones */
+.mobile-hint { display: none; }
+@media (max-width: 640px) {
+  .topbar { padding: 0 12px 0 52px; }
+  .topbar .brand { font-size: 13px; line-height: 1.2; }
+  .topbar .asof { display: none; }
+  [data-testid="stMainBlockContainer"] { padding-left: 12px; padding-right: 12px; }
+  .kpis { gap: 8px; }
+  .kpi { padding: 10px 12px; }
+  .kpi-value { font-size: 21px; }
+  .kpi-note { display: none; }
+  table.dt { font-size: 12px; }
+  table.dt th, table.dt td { padding: 5px 5px; }
+  div[class*="st-key-card_"] { padding: 12px; }
+  .mobile-hint { display: block; font-size: 12px; color: #0B4EA2; margin: 2px 0 6px 0; }
+}
 
 /* footer */
 .disclosure { color: #6B7280; font-size: 11px; border-top: 1px solid #E3E7ED; padding-top: 10px; margin-top: 24px; }
@@ -279,6 +301,7 @@ cap = st.session_state['cap'] / 100
 first_month, last_month = (f'{d:%Y-%m}' for d in st.session_state['sample'])
 
 # ---------------------------------------------------------------- heading
+show_html('<div class="mobile-hint">» Tap the arrows at the top left to change the assumptions.</div>')
 show_html('<div class="subtitle">Backtest of a stability-first ETF allocation for US university endowments '
           'with &#36;50m–&#36;1bn in assets, compared with 1/N and 60/40 benchmarks.</div>')
 
