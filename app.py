@@ -525,6 +525,9 @@ with tab5:
                 '- The weight cap moves the excess weight to the other ETFs in proportion to their weights.\n'
                 '- Sortino ratio: the target return is the risk-free rate, so only months in which a portfolio '
                 'earns less than the T-bill count as downside.\n'
+                '- Calmar ratio: CAGR divided by the size of the maximum drawdown (as a positive number), both '
+                'over the full sample. It shows how much yearly growth a portfolio delivered per unit of its worst '
+                'loss.\n'
                 '- Payouts: spending rate × current value at the end of each June (US fiscal year end), no '
                 'smoothing rule; real values are deflated by the chosen inflation rate.\n'
                 '- Required return = (1 + spending) × (1 + inflation) × (1 + 0.5% costs) − 1, about 7.6% with the '
@@ -546,6 +549,7 @@ with tab5:
                      r'\text{IR} = \frac{12\;\overline{r_t - r_{B,t}}}{\sqrt{12}\;\text{sd}(r_t - r_{B,t})}')
             st.latex(r'\text{Sortino} = \frac{12\;\overline{r_t - r_{f,t}}}'
                      r'{\sqrt{12}\;\sqrt{\tfrac{1}{T}\sum_t \min(r_t - r_{f,t},\,0)^2}}')
+            st.latex(r'\text{Calmar} = \frac{\text{CAGR}}{\left|\text{Max drawdown}\right|}')
             st.latex(r'r_t - r_{f,t} = \alpha + \beta\,(r_{B,t} - r_{f,t}) + \varepsilon_t \quad (B = 60/40)')
             st.markdown('Alpha is annualized (×12); beta is not annualized. Max drawdown is the largest fall '
                         'of the value of 1 dollar from its previous peak.')
@@ -559,6 +563,10 @@ with tab5:
                 'of risk.\n'
                 '- **Bond-heavy:** the portfolio holds a large share of AGG, so it is exposed to interest-rate '
                 'risk. In 2022 stocks and bonds fell together and the strategy lost about as much as in 2008.\n'
+                '- **Lower drawdown partly reflects lower risk:** the strategy is less volatile than 60/40. In the '
+                'notebook (default settings), a 60/40 scaled down to the strategy\'s volatility (k = 0.80, rest in '
+                'T-bills) still had a max drawdown of −26.5% vs −19.1% for the strategy (Calmar 0.26 vs 0.33). '
+                'This check uses full-sample volatility (look-ahead) and is not a tradable strategy.\n'
                 '- **Past ≠ future:** the results are a backtest over one historical period; volatilities, '
                 'correlations and returns can change.\n'
                 '- The DTB3 rate is quoted on a discount basis and is used as an annual yield (about 0.04 pp '

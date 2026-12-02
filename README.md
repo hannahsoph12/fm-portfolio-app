@@ -9,7 +9,7 @@ Inverse-volatility ETF portfolio for US endowments, compared with an equal-weigh
 The Streamlit app lets you change the main assumptions and immediately see the effect on performance and on the comparison with the 1/N and 60/40 benchmarks:
 
 - **Assumptions (sidebar):** volatility window (21–504 trading days), transaction cost (0–50 bps), rebalancing frequency (monthly, quarterly, annual), sample period, and a portfolio builder (choose the ETFs, optional maximum weight per ETF). "Reset to defaults" restores the prospectus settings.
-- **Overview:** key figures with the difference to 60/40, growth of $1, full performance table (CAGR, volatility, Sharpe ratio, Sortino ratio, alpha, beta, information ratio, max drawdown) and a short plain-English summary.
+- **Overview:** key figures with the difference to 60/40, growth of $1, full performance table (CAGR, volatility, Sharpe ratio, Sortino ratio, Calmar ratio, alpha, beta, information ratio, max drawdown) and a short plain-English summary.
 - **Endowment:** yearly payouts for a chosen fund size, spending rate and inflation rate; payout cuts; real value after payouts; whether the strategy met the required return.
 - **Portfolio:** current inverse-volatility weights, each ETF's volatility and share of risk, weights over time, CSV download.
 - **Crises:** drawdowns and returns in the Global Financial Crisis, the COVID crash and the 2022 rate shock.
@@ -66,8 +66,8 @@ jupyter nbconvert --execute --to notebook --inplace Data_Backtest.ipynb
 5. Backtest, checked against a simple dollar-based loop
 6. Monthly return table `bt` (saved as `backtest_monthly_returns.csv`)
 7. Portfolio characteristics: correlations, volatilities, weights, turnover
-8. Performance measures: mean return, CAGR, volatility, Sharpe ratio, Sortino ratio (target = risk-free rate), alpha and beta vs 60/40, information ratio, max drawdown, growth of $1
-9. Risk, robustness and implementation: drawdowns, crisis periods (GFC, COVID, 2022), correlation heatmap and rolling stock–bond correlation, cost scenarios (0–50 bps), volatility windows (63/126/252 days)
+8. Performance measures: mean return, CAGR, volatility, Sharpe ratio, Sortino ratio (target = risk-free rate), Calmar ratio (CAGR / |max drawdown|), alpha and beta vs 60/40, information ratio, max drawdown, growth of $1
+9. Risk, robustness and implementation: drawdowns with a vol-matched 60/40 check, crisis periods (GFC, COVID, 2022), correlation heatmap and rolling stock–bond correlation, cost scenarios (0–50 bps), volatility windows (63/126/252 days)
 
 ## Main results (net of costs, December 2005 – October 2026)
 
@@ -77,8 +77,20 @@ jupyter nbconvert --execute --to notebook --inplace Data_Backtest.ipynb
 | Ann. volatility | 7.71% | 11.38% | 9.59% |
 | Sharpe ratio | 0.62 | 0.58 | 0.67 |
 | Sortino ratio | 0.92 | 0.86 | 1.01 |
+| Calmar ratio | 0.33 | 0.22 | 0.25 |
 | Max drawdown | −19.14% | −35.71% | −32.34% |
 | Final value of $1 | 3.60 | 4.93 | 4.99 |
+
+**Vol-matched 60/40 check.** The strategy is less volatile than 60/40, so part of its smaller drawdown could simply come from taking less risk. To test this, we scale 60/40 down to the strategy's volatility and hold the rest in T-bills (k = strategy volatility / 60/40 volatility = 0.80):
+
+| | Inverse vol | 60/40 | Vol-matched 60/40 |
+|---|---|---|---|
+| Max drawdown | −19.14% | −32.34% | −26.46% |
+| CAGR | 6.31% | 7.99% | 6.81% |
+| Ann. volatility | 7.71% | 9.59% | 7.72% |
+| Calmar ratio | 0.33 | 0.25 | 0.26 |
+
+At the same volatility, 60/40 still fell further than the strategy, so lower risk explains only part of the smaller drawdown. This is a diagnostic check, not a tradable strategy: k uses the volatility of the full sample, which was not known in advance (look-ahead).
 
 The figures may change slightly when the notebook is re-run, because Yahoo Finance revises its historical data.
 
