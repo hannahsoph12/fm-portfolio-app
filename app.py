@@ -19,17 +19,23 @@ GROUP_NAME = 'Group CM'
 NOTEBOOK_URL = 'https://github.com/hannahsoph12/fm-portfolio-app/blob/main/Data_Backtest.ipynb'
 SOURCE = 'Source: Yahoo Finance, FRED'
 
-# colours: the same in every chart
-BLUE, GREY, GOLD = '#0B4EA2', '#9AA3AF', '#D4A72C'
-COLORS = {'Inverse vol': BLUE, '1/N': GOLD, '60/40': GREY}
-ETF_COLORS = {'SPY': '#0B4EA2', 'EFA': '#6C9BD2', 'AGG': '#9AA3AF', 'GLD': '#D4A72C', 'VNQ': '#3F7F6E'}
+# Display colours, the same as in Data_Backtest.ipynb: each colour means one thing in every chart
+PORT_COLORS = {'Inverse vol': '#0072B2',        # blue = our strategy only
+               '1/N': '#E69F00',                # orange
+               '60/40': '#009E73',              # green
+               'Vol-matched 60/40': '#009E73'}  # green, drawn dashed (variant of 60/40)
+ETF_COLORS = {'SPY': '#D62728', 'EFA': '#9467BD', 'AGG': '#8C564B',
+              'GLD': '#BCBD22', 'VNQ': '#E377C2'}
+AUX_COLOR = '#7F7F7F'   # T-bill / risk-free rate
+PAIR_COLOR = '#333333'  # SPY-AGG rolling correlation
+REF_COLOR = '#B0B0B0'   # reference lines (y = 1, start value)
 ETF_NAMES = {'SPY': 'US equities', 'EFA': 'Developed ex-US equities', 'AGG': 'US investment-grade bonds',
              'GLD': 'Gold', 'VNQ': 'US real estate (REITs)'}
 FREQ = {'Monthly': 'monthly', 'Quarterly': 'quarterly', 'Annual': 'annually'}
 CRISES = {
-    'Global Financial Crisis (Oct 2007 – Mar 2009)': ('2007-10', '2009-03'),
-    'COVID crash (Feb – Mar 2020)':                   ('2020-02', '2020-03'),
-    '2022 rate shock (Jan – Dec 2022)':               ('2022-01', '2022-12'),
+    'GFC (Oct 2007 - Mar 2009)':    ('2007-10', '2009-03'),
+    'COVID crash (Feb - Mar 2020)': ('2020-02', '2020-03'),
+    'Rate shock (Jan - Dec 2022)':  ('2022-01', '2022-12'),
 }
 COSTS_OTHER = 0.005          # operating costs in the required return
 
@@ -119,7 +125,7 @@ def line_chart(df, yfmt, height=340, hover='.2f'):
     fig = go.Figure()
     for name in df:
         fig.add_trace(go.Scatter(x=df.index, y=df[name], name=name, mode='lines',
-                                 line=dict(color=COLORS.get(name, BLUE), width=1.8),
+                                 line=dict(color=PORT_COLORS.get(name, PORT_COLORS['Inverse vol']), width=1.8),
                                  hovertemplate=f'%{{y:{hover}}}<extra></extra>'))
     return style_fig(fig, height, yfmt)
 
@@ -346,7 +352,7 @@ with tab1:
 
     show_html('<div class="kpis">'
               + kpi('CAGR', pct(iv['CAGR']), iv['CAGR'] - bm['CAGR'], True, pp(iv['CAGR'] - bm['CAGR']))
-              + kpi('Volatility', pct(iv['Ann. volatility']), iv['Ann. volatility'] - bm['Ann. volatility'],
+              + kpi('Ann. volatility', pct(iv['Ann. volatility']), iv['Ann. volatility'] - bm['Ann. volatility'],
                     False, pp(iv['Ann. volatility'] - bm['Ann. volatility']))
               + kpi('Sharpe ratio', num(iv['Sharpe ratio']), iv['Sharpe ratio'] - bm['Sharpe ratio'], True,
                     f"{iv['Sharpe ratio'] - bm['Sharpe ratio']:+.2f}".replace('-', '−'))
@@ -370,7 +376,7 @@ with tab1:
         with card('growth', 'Growth of $1, net of transaction costs', SOURCE):
             growth = pd.DataFrame({n: core.wealth(rets[n]) for n in core.PORTFOLIOS})
             fig = line_chart(growth, yfmt='$.2f', height=360, hover='$.2f')
-            fig.add_hline(y=1, line=dict(color='#C9CED6', width=1, dash='dot'))
+            fig.add_hline(y=1, line=dict(color=REF_COLOR, width=1, dash='dot'))
             plot(fig)
     with c2:
         with card('perf', 'Performance measures', 'Monthly data, net of costs'):
@@ -404,7 +410,7 @@ with tab2:
             with card('payout', 'Yearly payout ($m)', f'Paid at the end of June · {SOURCE}'):
                 fig = go.Figure()
                 for n in core.PORTFOLIOS:
-                    fig.add_trace(go.Bar(x=payouts.index, y=payouts[n], name=n, marker_color=COLORS[n],
+                    fig.add_trace(go.Bar(x=payouts.index, y=payouts[n], name=n, marker_color=PORT_COLORS[n],
                                          hovertemplate='$%{y:.2f}m<extra></extra>'))
                 style_fig(fig, 320, xdates=False)
                 fig.update_layout(barmode='group', bargap=0.25, bargroupgap=0.05)
@@ -416,7 +422,7 @@ with tab2:
                       f'Start-year dollars, deflated at {infl:.1%} a year'):
                 fig = line_chart(real_vals, yfmt=None, height=320, hover='$.1f')
                 fig.update_yaxes(tickprefix='$', ticksuffix='m')
-                fig.add_hline(y=fund, line=dict(color='#C9CED6', width=1, dash='dot'))
+                fig.add_hline(y=fund, line=dict(color=REF_COLOR, width=1, dash='dot'))
                 plot(fig)
 
         rows = {}
@@ -473,7 +479,7 @@ with tab3:
     with c2:
         with card('w_table', 'Volatility, weight and share of risk', based_on):
             tbl = pd.DataFrame({'Asset class': [ETF_NAMES[t] for t in selected],
-                                'Volatility (ann.)': vol_now[list(selected)].values,
+                                'Ann. volatility': vol_now[list(selected)].values,
                                 'Weight': w_now[list(selected)].values,
                                 'Share of risk': rc_now[list(selected)].values}, index=list(selected))
             show_html(html_table(tbl, lambda r, c, v: v if c == 'Asset class' else pct(v, 1),
@@ -524,8 +530,8 @@ with tab4:
         k, vm = core.vol_matched(rets['Inverse vol'], rets['60/40'], rf)
         dd_vm = core.drawdown(vm)
         fig = line_chart(dd_full, yfmt='.0%', height=320, hover='.1%')
-        fig.add_trace(go.Scatter(x=dd_vm.index, y=dd_vm, name='60/40, same volatility', mode='lines',
-                                 line=dict(color='#1A1F2B', width=1.4, dash='dash'),
+        fig.add_trace(go.Scatter(x=dd_vm.index, y=dd_vm, name='Vol-matched 60/40', mode='lines',
+                                 line=dict(color=PORT_COLORS['Vol-matched 60/40'], width=1.4, dash='dash'),
                                  hovertemplate='%{y:.1%}<extra></extra>'))
         plot(fig)
         show_html(f'<div class="foot">The dashed line is 60/40 scaled to the volatility of the inverse-volatility '

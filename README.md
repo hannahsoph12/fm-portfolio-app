@@ -14,7 +14,7 @@ The Streamlit app lets you change the main assumptions and immediately see the e
 - **Overview:** key figures with the difference to 60/40, growth of $1, full performance table (CAGR, volatility, Sharpe ratio, Sortino ratio, Calmar ratio, alpha, beta, information ratio, max drawdown) and a short plain-English summary.
 - **Endowment:** yearly payouts for a chosen fund size, spending rate and inflation rate; payout cuts; real value after payouts; whether the strategy met the required return.
 - **Portfolio:** current inverse-volatility weights, each ETF's volatility and share of risk, weights over time, CSV download.
-- **Crises:** drawdowns and returns in the Global Financial Crisis, the COVID crash and the 2022 rate shock.
+- **Crises:** drawdowns and returns in three crises: GFC (Oct 2007 - Mar 2009), COVID crash (Feb - Mar 2020) and Rate shock (Jan - Dec 2022), plus the full-sample drawdown with a vol-matched 60/40.
 - **Methodology:** data, formulas, assumptions and limitations.
 
 With the default settings the app reproduces the notebook exactly. All calculations are in `core.py`, which copies the notebook's formulas, and `test_consistency.py` checks that the results match (CAGR, volatility and max drawdown of all three portfolios within 0.05 percentage points).
@@ -69,7 +69,7 @@ jupyter nbconvert --execute --to notebook --inplace Data_Backtest.ipynb
 6. Monthly return table `bt` (saved as `backtest_monthly_returns.csv`)
 7. Portfolio characteristics: correlations, volatilities, weights, turnover
 8. Performance measures: mean return, CAGR, volatility, Sharpe ratio, Sortino ratio (target = risk-free rate), Calmar ratio (CAGR / |max drawdown|), alpha and beta vs 60/40, information ratio, max drawdown, growth of $1
-9. Risk, robustness and implementation: drawdowns with a vol-matched 60/40 check, crisis periods (GFC, COVID, 2022), correlation heatmap and rolling stock–bond correlation, cost scenarios (0–50 bps), volatility windows (63/126/252 days)
+9. Risk, robustness and implementation: drawdowns with a vol-matched 60/40 check, crisis periods (GFC, COVID crash, Rate shock 2022), correlation heatmap and rolling stock–bond correlation, cost scenarios (0–50 bps), volatility windows (63/126/252 days)
 
 ## Main results (net of costs, December 2005 – October 2026)
 
