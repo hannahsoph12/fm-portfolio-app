@@ -8,14 +8,26 @@ Inverse-volatility ETF portfolio for US endowments, compared with an equal-weigh
 
 **Source code:** https://github.com/hannahsoph12/fm-portfolio-app
 
-The Streamlit app lets you change the main assumptions and immediately see the effect on performance and on the comparison with the 1/N and 60/40 benchmarks:
+The Streamlit app lets you change the main assumptions and immediately see the effect on performance and on the comparison with the 1/N and 60/40 benchmarks.
 
-- **Assumptions (sidebar):** volatility window (21–504 trading days), transaction cost (0–50 bps), rebalancing frequency (monthly, quarterly, annual), sample period, and a portfolio builder (choose the ETFs, optional maximum weight per ETF). "Reset to defaults" restores the prospectus settings.
+**How to use it.** The app opens on a **home page** with three key figures of the strategy and buttons to the views. Two large buttons lead to **Overview** and **Endowment portfolio**; smaller ones to **Crises**, **Methodology** and the **Portfolio builder**. Each view has a "← Home" button and a row of buttons to jump to the other views. A view can also be opened directly with a link, e.g. `…streamlit.app/?view=crises` (views: `overview`, `endowment`, `builder`, `crises`, `methodology`).
+
+- **Assumptions (sidebar, in every view):** volatility window (21–504 trading days), transaction cost (0–50 bps), rebalancing frequency (monthly, quarterly, annual) and sample period. "Reset to defaults" restores the prospectus settings. The settings are kept when you switch views. The sidebar is open at the start in every view; close and open it with Streamlit's arrows (« in the sidebar, » at the top left).
 - **Overview:** key figures with the difference to 60/40, growth of $1, full performance table (CAGR, volatility, Sharpe ratio, Sortino ratio, Calmar ratio, alpha, beta, information ratio, max drawdown) and a short plain-English summary.
-- **Endowment:** yearly payouts for a chosen fund size, spending rate and inflation rate; payout cuts; real value after payouts; whether the strategy met the required return.
-- **Portfolio:** current inverse-volatility weights, each ETF's volatility and share of risk, weights over time, CSV download.
-- **Crises:** drawdowns and returns in three crises: GFC (Oct 2007 - Mar 2009), COVID crash (Feb - Mar 2020) and Rate shock (Jan - Dec 2022), plus the full-sample drawdown with a vol-matched 60/40.
+- **Endowment portfolio:** yearly payouts for a chosen fund size, spending rate and inflation rate; payout cuts; real value after payouts; whether the strategy met the required return.
+- **Portfolio builder:** choose the ETFs and an optional maximum weight per ETF (in the sidebar of this view; all views use the result); current inverse-volatility weights, each ETF's volatility and share of risk, weights over time, CSV download.
+- **Crises:** drawdowns and returns in three crises: GFC (Oct 2007 - Mar 2009), COVID crash (Feb - Mar 2020) and Rate shock (Jan - Dec 2022), plus the full-sample drawdown with a vol-matched 60/40, and a panel of recent headlines (see below).
 - **Methodology:** data, formulas, assumptions and limitations.
+
+**Downloads** (at the bottom of each view, next to the disclaimer). Overview: the performance table as CSV or Excel (the Excel file has a second sheet with the current assumptions) and a one-page PDF summary report. Endowment portfolio: the payout tables as CSV or Excel. Portfolio builder: the weights over time as CSV. The files contain the numbers shown in the app for the current settings.
+
+**Light mode.** The app always opens in light mode, also when the computer is set to dark (`base = "light"` in `.streamlit/config.toml`).
+
+**Headlines panel (Crises view).** Recent headlines that could affect the five ETFs, from Yahoo Finance (via `yfinance`) and, if Yahoo returns too few, Google News. They are **live context only and not part of the backtest or the strategy.** The headlines are fetched at most once an hour. If live news cannot be loaded, the app shows the last successful fetch, and otherwise the saved file `data/fallback_headlines.json` (labelled "Saved headlines as of …"). Refresh the saved file before each push:
+
+```bash
+python scripts/update_fallback_headlines.py
+```
 
 With the default settings the app reproduces the notebook exactly. All calculations are in `core.py`, which copies the notebook's formulas, and `test_consistency.py` checks that the results match (CAGR, volatility and max drawdown of all three portfolios within 0.05 percentage points).
 
@@ -25,7 +37,7 @@ With the default settings the app reproduces the notebook exactly. All calculati
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-python test_consistency.py       # optional: checks the app against the notebook
+pytest                           # optional: test_consistency.py (needs internet), test_news.py, test_export.py
 streamlit run app.py             # opens http://localhost:8501
 ```
 
@@ -103,9 +115,14 @@ The figures may change slightly when the notebook is re-run, because Yahoo Finan
 | `Data_Backtest.ipynb` | Main notebook: data, backtest and all analysis |
 | `app.py` | Streamlit app (user interface and charts) |
 | `core.py` | Calculations used by the app, copied from the notebook |
+| `export.py` | Excel and PDF files for the download buttons |
+| `news.py` | Headlines for the Crises view (live context only, not part of the backtest) |
+| `data/fallback_headlines.json` | Saved headlines, used when live news cannot be loaded |
+| `scripts/update_fallback_headlines.py` | Refreshes the saved headlines (run before each push) |
 | `test_consistency.py` | Checks that `core.py` reproduces the notebook's results |
+| `test_news.py`, `test_export.py` | Tests for the headlines and the downloads (no internet needed) |
 | `requirements.txt` | Python packages for the app (pinned versions) |
-| `.streamlit/config.toml` | App theme (colours and font) |
+| `.streamlit/config.toml` | App settings (light mode, primary colour, font) |
 
 ## AI use
 

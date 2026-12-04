@@ -1,13 +1,13 @@
 [theme]
+# the app always opens in light mode, also when the computer is set to dark.
+# Note: with a fixed base, Streamlit 1.67 shows no Light/Dark choice in the ⋮ menu.
 base = "light"
 primaryColor = "#0B4EA2"
-backgroundColor = "#F5F7FA"
-secondaryBackgroundColor = "#FFFFFF"
-textColor = "#1A1F2B"
 font = "sans serif"
 
 [client]
-toolbarMode = "minimal"
+# "viewer" keeps the ⋮ menu but hides the developer options
+toolbarMode = "viewer"
 
 [browser]
 gatherUsageStats = false
