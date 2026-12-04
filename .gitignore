@@ -224,6 +224,7 @@ __marimo__/
 
 # Project-specific
 .venv/
+.venv*/
 __pycache__/
 .ipynb_checkpoints/
 *.csv

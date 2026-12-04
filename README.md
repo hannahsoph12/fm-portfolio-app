@@ -35,8 +35,9 @@ With the default settings the app reproduces the notebook exactly. All calculati
 
 ```bash
 python3 -m venv .venv
-source .venv/bin/activate
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
+pip install pytest               # only needed for the tests
 pytest                           # optional: test_consistency.py (needs internet), test_news.py, test_export.py
 streamlit run app.py             # opens http://localhost:8501
 ```
@@ -82,6 +83,7 @@ jupyter nbconvert --execute --to notebook --inplace Data_Backtest.ipynb
 7. Portfolio characteristics: correlations, volatilities, weights, turnover
 8. Performance measures: mean return, CAGR, volatility, Sharpe ratio, Sortino ratio (target = risk-free rate), Calmar ratio (CAGR / |max drawdown|), alpha and beta vs 60/40, information ratio, max drawdown, growth of $1
 9. Risk, robustness and implementation: drawdowns with a vol-matched 60/40 check, crisis periods (GFC, COVID crash, Rate shock 2022), correlation heatmap and rolling stock–bond correlation, cost scenarios (0–50 bps), volatility windows (63/126/252 days)
+10. What it means for the endowment: payout simulation, calendar-year returns, risk contribution check, additional figures quoted in the prospectus (standard error of the Sharpe ratio, weighted expense ratio, final value in real terms)
 
 ## Main results (net of costs, December 2005 – October 2026)
 
